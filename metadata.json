@@ -1,0 +1,21 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Kuipr"
+            }
+        ],
+        "Category": "Window Management",
+        "EnabledByDefault": false,
+        "Icon": "view-split-left-right",
+        "Id": "kuipr",
+        "License": "GPL-3.0+",
+        "Name": "Kuipr",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "KWin/Script",
+    "X-KDE-ConfigModule": "kwin/effects/configs/kcm_kwin4_genericscripted",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "code/main.js"
+}

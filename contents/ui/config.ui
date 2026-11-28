@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>KuiprConfig</class>
+ <widget class="QWidget" name="KuiprConfig">
+  <layout class="QFormLayout" name="formLayout">
+   <item row="0" column="0">
+    <widget class="QLabel" name="labelGap">
+     <property name="text"><string>Gap between windows:</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QSpinBox" name="kcfg_gap">
+     <property name="suffix"><string> px</string></property>
+     <property name="minimum"><number>0</number></property>
+     <property name="maximum"><number>200</number></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QLabel" name="labelEdgeGap">
+     <property name="text"><string>Gap at bare screen edges:</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QSpinBox" name="kcfg_edgeGap">
+     <property name="specialValueText"><string>Same as gap</string></property>
+     <property name="suffix"><string> px</string></property>
+     <property name="minimum"><number>-1</number></property>
+     <property name="maximum"><number>200</number></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QLabel" name="labelPanelGap">
+     <property name="text"><string>Gap next to panels:</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QSpinBox" name="kcfg_panelGap">
+     <property name="toolTip"><string>Floating panels already have their own margin; lower this if the space next to a panel looks larger than the gap between windows.</string></property>
+     <property name="specialValueText"><string>Same as edge gap</string></property>
+     <property name="suffix"><string> px</string></property>
+     <property name="minimum"><number>-1</number></property>
+     <property name="maximum"><number>200</number></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QLabel" name="labelMax">
+     <property name="text"><string>Max windows per group:</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QSpinBox" name="kcfg_maxWindows">
+     <property name="minimum"><number>1</number></property>
+     <property name="maximum"><number>4</number></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QLabel" name="labelDetach">
+     <property name="text"><string>Bottom detach zone:</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QSpinBox" name="kcfg_detachZone">
+     <property name="toolTip"><string>Dropping a dragged window with the cursor this close to the bottom edge (or over a panel) pulls it out of its group.</string></property>
+     <property name="specialValueText"><string>Panels only</string></property>
+     <property name="suffix"><string> px</string></property>
+     <property name="minimum"><number>0</number></property>
+     <property name="maximum"><number>400</number></property>
+    </widget>
+   </item>
+   <item row="5" column="0" colspan="2">
+    <widget class="QCheckBox" name="kcfg_restoreOnClose">
+     <property name="text"><string>Show the previous group when the last window of the current one closes</string></property>
+    </widget>
+   </item>
+   <item row="6" column="0" colspan="2">
+    <widget class="QCheckBox" name="kcfg_dragPeek">
+     <property name="text"><string>While dragging a lone window, reveal the previous group so it can be dropped onto it</string></property>
+    </widget>
+   </item>
+   <item row="7" column="0">
+    <widget class="QLabel" name="labelFloating">
+     <property name="text"><string>Never tile (window classes):</string></property>
+    </widget>
+   </item>
+   <item row="7" column="1">
+    <widget class="QLineEdit" name="kcfg_floatingClasses">
+     <property name="toolTip"><string>Comma separated. Find a window's class with Alt+F3 → More Actions → Configure Special Window Settings → Detect Window Properties.</string></property>
+    </widget>
+   </item>
+   <item row="8" column="0" colspan="2">
+    <widget class="QCheckBox" name="kcfg_debug">
+     <property name="text"><string>Debug logging (journalctl --user -f | grep kuipr)</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

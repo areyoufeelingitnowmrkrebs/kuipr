@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="">
+    <entry name="gap" type="Int">
+      <label>Gap between windows (px)</label>
+      <default>8</default>
+    </entry>
+    <entry name="edgeGap" type="Int">
+      <label>Gap at bare screen edges (px), -1 = same as gap</label>
+      <default>-1</default>
+    </entry>
+    <entry name="panelGap" type="Int">
+      <label>Gap next to panels (px), -1 = same as edge gap</label>
+      <default>-1</default>
+    </entry>
+    <entry name="maxWindows" type="Int">
+      <label>Maximum windows per tiled group</label>
+      <default>4</default>
+    </entry>
+    <entry name="restoreOnClose" type="Bool">
+      <label>Show the previous group when the last window of the current one closes</label>
+      <default>true</default>
+    </entry>
+    <entry name="dragPeek" type="Bool">
+      <label>While dragging a lone window, reveal the previous group as a merge target</label>
+      <default>true</default>
+    </entry>
+    <entry name="detachZone" type="Int">
+      <label>Height of the bottom-edge drop zone that detaches a window (px)</label>
+      <default>48</default>
+    </entry>
+    <entry name="floatingClasses" type="String">
+      <label>Window classes that are never tiled (comma separated)</label>
+      <default>org.kde.kcalc,kcalc,org.kde.spectacle,org.kde.polkit-kde-authentication-agent-1,polkit-kde-authentication-agent-1,org.kde.plasmashell,plasmashell,org.kde.krunner,krunner,org.kde.yakuake,yakuake,pinentry-qt,xwaylandvideobridge</default>
+    </entry>
+    <entry name="debug" type="Bool">
+      <label>Debug logging</label>
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>

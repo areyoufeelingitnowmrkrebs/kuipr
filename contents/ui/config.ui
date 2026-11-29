@@ -35,7 +35,7 @@
    </item>
    <item row="2" column="1">
     <widget class="QSpinBox" name="kcfg_panelGap">
-     <property name="toolTip"><string>Floating panels already have their own margin; lower this if the space next to a panel looks larger than the gap between windows.</string></property>
+     <property name="toolTip"><string>Measured from the visible edge of Always Visible panels. Floating panels stay 1px clear of their margin so Plasma won't de-float them.</string></property>
      <property name="specialValueText"><string>Same as edge gap</string></property>
      <property name="suffix"><string> px</string></property>
      <property name="minimum"><number>-1</number></property>

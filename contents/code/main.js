@@ -23,7 +23,7 @@ var watchingAreas = false;
 
 // ---------------------------------------------------------------- helpers
 
-function log(msg) { if (cfg.debug) print("kuipr: " + msg); }
+function log(msg) { if (cfg.debug) console.warn("kuipr: " + msg); }
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function toBool(v) { return v === true || v === "true" || v === 1; }
 function wid(w) { return String(w.internalId); }
@@ -213,23 +213,113 @@ function syncWatchTimer() {
     }
 }
 
+function dockEdge(fg, s) {
+    var dL = Math.abs(fg.x - s.x);
+    var dT = Math.abs(fg.y - s.y);
+    var dR = Math.abs((s.x + s.width) - (fg.x + fg.width));
+    var dB = Math.abs((s.y + s.height) - (fg.y + fg.height));
+    var horiz = fg.width >= fg.height;
+    if (horiz && fg.height < s.height * 0.5) {
+        if (dT <= dB && dT <= 32) return "top";
+        if (dB < dT && dB <= 32) return "bottom";
+    }
+    if (!horiz && fg.width < s.width * 0.5) {
+        if (dL <= dR && dL <= 32) return "left";
+        if (dR < dL && dR <= 32) return "right";
+    }
+    var m = Math.min(dL, dT, dR, dB);
+    if (m > 32) return null;
+    if (m === dB) return "bottom";
+    if (m === dT) return "top";
+    if (m === dL) return "left";
+    return "right";
+}
+
+// All current dock (panel) windows, read live from KWin. A cached list can miss a panel whose
+// window type was not set yet when it was added (e.g. after plasmashell restarts), and a missed
+// panel means tiles grow into its floating margin, which makes Plasma de-float it.
+function liveDocks() {
+    var res = [];
+    var list = workspace.stackingOrder || [];
+    for (var i = 0; i < list.length; i++) {
+        var w = list[i];
+        if (!w || w.deleted || !w.dock) continue;
+        if (!docks[wid(w)]) trackDock(w);
+        res.push(w);
+    }
+    return res;
+}
+
+// Plasma 6 de-floats an "Always Visible" floating panel when any window intersects
+// dogdeGeometryByDistance(1) (1px outside its transparent floating margin). Keeping tiles
+// 1px clear of floating reserving panels prevents de-floating with the smallest possible gap.
+var FLOAT_CLEARANCE = 1;
+
 function innerRect(g) {
     var ref = g.solo || g.windows[0];
     if (!ref || ref.deleted || !ref.output || !ref.desktops || ref.desktops.length !== 1) return null;
     var s = ref.output.geometry;
     var a = workspace.clientArea(AREA_MAX, ref.output, ref.desktops[0]);
     if (!s || !a || s.width < 1 || s.height < 1 || a.width < 1 || a.height < 1) return null;
-    // An edge where the usable area is smaller than the screen has a panel on it.
-    var l = (a.x > s.x + 0.5) ? cfg.panelGap : cfg.edgeGap;
-    var t = (a.y > s.y + 0.5) ? cfg.panelGap : cfg.edgeGap;
-    var r = (a.x + a.width < s.x + s.width - 0.5) ? cfg.panelGap : cfg.edgeGap;
-    var b = (a.y + a.height < s.y + s.height - 0.5) ? cfg.panelGap : cfg.edgeGap;
-    return {
-        x: a.x + l,
-        y: a.y + t,
-        width: Math.max(1, a.width - l - r),
-        height: Math.max(1, a.height - t - b)
-    };
+
+    var sL = s.x, sT = s.y, sR = s.x + s.width, sB = s.y + s.height;
+    var origL = a.x, origT = a.y, origR = a.x + a.width, origB = a.y + a.height;
+    var hasL = origL > sL + 0.5;
+    var hasT = origT > sT + 0.5;
+    var hasR = origR < sR - 0.5;
+    var hasB = origB < sB - 0.5;
+
+    // Default edges: usable area minus the configured gap.
+    var L = origL + (hasL ? cfg.panelGap : cfg.edgeGap);
+    var T = origT + (hasT ? cfg.panelGap : cfg.edgeGap);
+    var Rt = origR - (hasR ? cfg.panelGap : cfg.edgeGap);
+    var B = origB - (hasB ? cfg.panelGap : cfg.edgeGap);
+    var limL = null, limT = null, limR = null, limB = null;
+
+    // Reserving ("Always Visible") panels only: measure the gap from the panel's *visible*
+    // edge (a floating panel is drawn centred inside its transparent margin), and only apply
+    // FLOAT_CLEARANCE when it is actually floating (pad > 0.5). Non-reserving panels
+    // (Windows Go Below, Dodge Windows, Auto Hide) set no strut and are left alone so
+    // Plasma handles them natively.
+    var ds = liveDocks();
+    for (var i = 0; i < ds.length; i++) {
+        var d = ds[i];
+        if (d.hidden || d.output !== ref.output) continue;
+        var fg = d.frameGeometry;
+        if (!fg || fg.width < 1 || fg.height < 1) continue;
+        if (fg.width >= s.width * 0.9 && fg.height >= s.height * 0.9) continue;
+        var fL = fg.x, fT = fg.y, fR = fg.x + fg.width, fB = fg.y + fg.height;
+        var edge = dockEdge(fg, s), strut, pad, lim;
+        if (edge === "bottom" && hasB && fB >= origB && fT <= origB + 0.5 && origB - fT <= 64) {
+            strut = sB - origB; pad = Math.max(0, (fg.height - strut) / 2);
+            lim = fT + pad - cfg.panelGap;
+            if (pad > 0.5) lim = Math.min(lim, fT - FLOAT_CLEARANCE);
+            limB = limB === null ? lim : Math.min(limB, lim);
+        } else if (edge === "top" && hasT && fT <= origT && fB >= origT - 0.5 && fB - origT <= 64) {
+            strut = origT - sT; pad = Math.max(0, (fg.height - strut) / 2);
+            lim = fB - pad + cfg.panelGap;
+            if (pad > 0.5) lim = Math.max(lim, fB + FLOAT_CLEARANCE);
+            limT = limT === null ? lim : Math.max(limT, lim);
+        } else if (edge === "left" && hasL && fL <= origL && fR >= origL - 0.5 && fR - origL <= 64) {
+            strut = origL - sL; pad = Math.max(0, (fg.width - strut) / 2);
+            lim = fR - pad + cfg.panelGap;
+            if (pad > 0.5) lim = Math.max(lim, fR + FLOAT_CLEARANCE);
+            limL = limL === null ? lim : Math.max(limL, lim);
+        } else if (edge === "right" && hasR && fR >= origR && fL <= origR + 0.5 && origR - fL <= 64) {
+            strut = sR - origR; pad = Math.max(0, (fg.width - strut) / 2);
+            lim = fL + pad - cfg.panelGap;
+            if (pad > 0.5) lim = Math.min(lim, fL - FLOAT_CLEARANCE);
+            limR = limR === null ? lim : Math.min(limR, lim);
+        }
+    }
+    if (limL !== null) L = limL;
+    if (limT !== null) T = limT;
+    if (limR !== null) Rt = limR;
+    if (limB !== null) B = limB;
+    // Snap inward to whole pixels so rounding in applyGeometry never pushes a tile into a panel.
+    L = Math.ceil(L - 0.001); T = Math.ceil(T - 0.001);
+    Rt = Math.floor(Rt + 0.001); B = Math.floor(B + 0.001);
+    return { x: L, y: T, width: Math.max(1, Rt - L), height: Math.max(1, B - T) };
 }
 
 function computeRects(n, R, g) {
@@ -276,6 +366,22 @@ function layoutGroup(g, showAll) {
     var list = (g.solo && !showAll) ? [g.solo] : g.windows.slice();
     var rects = computeRects(list.length, R, g);
     withBusy(function () { list.forEach(function (w, i) { applyGeometry(w, rects[i]); }); });
+    if (cfg.debug) {
+        var ref = g.solo || g.windows[0];
+        var a = workspace.clientArea(AREA_MAX, ref.output, ref.desktops[0]);
+        var dInfo = liveDocks().filter(function (d) { return d.output === ref.output; }).map(function (d) {
+            var fg = d.frameGeometry;
+            return "dock(" + fg.x + "," + fg.y + " " + fg.width + "x" + fg.height + " b=" + (fg.y + fg.height) + " hid=" + d.hidden + ")";
+        }).join(" ");
+        var wInfo = list.map(function (w, i) {
+            var f = w.frameGeometry;
+            return caption(w) + " act=" + (workspace.activeWindow === w) + " min=" + w.minimized +
+                " req=" + rects[i].y + ".." + (rects[i].y + rects[i].height) +
+                " got=" + f.y + ".." + (f.y + f.height);
+        }).join(" | ");
+        log("layout g=" + g.id + " scale=" + ref.output.scale + " area=" + a.x + "," + a.y + ".." + (a.y + a.height) +
+            " R=" + R.x + "," + R.y + ".." + (R.y + R.height) + " " + dInfo + " :: " + wInfo);
+    }
     if (!showAll && !groupDragging(g)) g.ctx.lastRect = rectCopy(R);
 }
 
@@ -362,7 +468,7 @@ function track(w) {
     var id = wid(w);
     if (winState[id]) return winState[id];
     var st = winState[id] = {
-        win: w, group: null, ignoreRestore: false, drag: null,
+        win: w, group: null, ignoreRestore: false, drag: null, floatRect: null,
         maxMode: (typeof w.maximizeMode === "number") ? w.maximizeMode : 0
     };
     connectSignal(w, "maximizedAboutToChange", function (mode) { st.maxMode = Number(mode) || 0; });
@@ -574,10 +680,10 @@ function inDetachZone(p, w) {
     var area = workspace.clientArea(AREA_MAX, w.output, w.desktops[0]);
     if (!rectContains(area, p)) return true;                       // dropped over a reserving panel
     var s = w.output.geometry;
-    var ids = Object.keys(docks);
-    for (var i = 0; i < ids.length; i++) {
-        var d = docks[ids[i]];
-        if (!d || d.deleted || d.hidden || d.output !== w.output) continue;
+    var ds = liveDocks();
+    for (var i = 0; i < ds.length; i++) {
+        var d = ds[i];
+        if (d.hidden || d.output !== w.output) continue;
         var fg = d.frameGeometry;
         if (fg && fg.width > 0 && fg.height > 0 &&
             (fg.width < s.width * 0.9 || fg.height < s.height * 0.9) &&
@@ -686,6 +792,68 @@ function resetActive() {
     showGroup(g, null);
 }
 
+function center(r) { return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }
+
+// Swap the active window with the nearest group-mate in a direction (Hyprland "swapwindow").
+function swapDirection(dir) {
+    var w = activeManaged();
+    if (!w) return;
+    var g = stateOf(w).group;
+    if (g.solo || g.windows.length < 2) return;
+    var c = center(w.frameGeometry), best = null, bestScore = Infinity;
+    g.windows.forEach(function (x) {
+        if (x === w) return;
+        var o = center(x.frameGeometry), dx = o.x - c.x, dy = o.y - c.y;
+        var along = dir === "left" ? -dx : dir === "right" ? dx : dir === "up" ? -dy : dy;
+        var across = (dir === "left" || dir === "right") ? Math.abs(dy) : Math.abs(dx);
+        if (along <= 1) return;
+        var score = along + across * 2;
+        if (score < bestScore) { bestScore = score; best = x; }
+    });
+    if (!best) return;
+    var i = g.windows.indexOf(w), j = g.windows.indexOf(best);
+    g.windows[i] = best;
+    g.windows[j] = w;
+    layoutGroup(g);
+}
+
+// Move the dividers of the active group with the keyboard (Hyprland "resizeactive").
+function nudgeSplit(dx, dy) {
+    var w = activeManaged();
+    if (!w) return;
+    var g = stateOf(w).group, n = g.windows.length;
+    if (g.solo || n < 2) return;
+    if (dx) g.splitX = clamp(g.splitX + dx, 0.15, 0.85);
+    if (dy && n >= 3) g.splitY = clamp(g.splitY + dy, 0.15, 0.85);
+    layoutGroup(g);
+}
+
+// Pull the active window out of tiling as a centred, keep-above floating window, or put a
+// floating window back into the layout (Hyprland "togglefloating").
+function toggleFloating() {
+    var w = workspace.activeWindow, hops = 0;
+    while (w && w.transient && w.transientFor && hops++ < 10) w = w.transientFor;
+    if (!w || !w.normalWindow) return;
+    var st = track(w);
+    if (st.group) {
+        var R = innerRect(st.group);
+        var r = st.floatRect;
+        if (R && (!r || !rectContains(R, center(r)))) {
+            var fw = Math.round(R.width * 0.6), fh = Math.round(R.height * 0.7);
+            r = { x: Math.round(R.x + (R.width - fw) / 2), y: Math.round(R.y + (R.height - fh) / 2), width: fw, height: fh };
+        }
+        w.keepAbove = true;                 // keepAboveChanged -> reevaluate() takes it out of its group
+        if (st.group) reevaluate(w);
+        if (r) w.frameGeometry = r;
+        workspace.activeWindow = w;
+    } else if (w.keepAbove) {
+        st.floatRect = rectCopy(w.frameGeometry);
+        w.keepAbove = false;                // keepAboveChanged -> reevaluate() tiles it again
+        if (!st.group) reevaluate(w);
+        if (st.group) showGroup(st.group, w);
+    }
+}
+
 function previousGroup() {
     var w = activeManaged(), ctx = null;
     if (w) ctx = stateOf(w).group.ctx;
@@ -770,6 +938,16 @@ function init() {
     registerShortcut("KuiprRotate", "Kuipr: Move window to next position in group", "Meta+Alt+S", rotateActive);
     registerShortcut("KuiprReset", "Kuipr: Reset split sizes", "Meta+Alt+R", resetActive);
     registerShortcut("KuiprPrevious", "Kuipr: Switch to previous group", "Meta+Alt+Space", previousGroup);
+    registerShortcut("KuiprFloat", "Kuipr: Toggle floating", "Meta+Alt+F", toggleFloating);
+    // Focus by direction is built into KWin: "Switch to Window to the Left/Right/Above/Below" (Meta+Alt+Arrows).
+    registerShortcut("KuiprSwapLeft", "Kuipr: Swap with window to the left", "Meta+Alt+Shift+Left", function () { swapDirection("left"); });
+    registerShortcut("KuiprSwapRight", "Kuipr: Swap with window to the right", "Meta+Alt+Shift+Right", function () { swapDirection("right"); });
+    registerShortcut("KuiprSwapUp", "Kuipr: Swap with window above", "Meta+Alt+Shift+Up", function () { swapDirection("up"); });
+    registerShortcut("KuiprSwapDown", "Kuipr: Swap with window below", "Meta+Alt+Shift+Down", function () { swapDirection("down"); });
+    registerShortcut("KuiprSplitLeft", "Kuipr: Move vertical divider left", "Meta+Ctrl+Alt+Left", function () { nudgeSplit(-0.05, 0); });
+    registerShortcut("KuiprSplitRight", "Kuipr: Move vertical divider right", "Meta+Ctrl+Alt+Right", function () { nudgeSplit(0.05, 0); });
+    registerShortcut("KuiprSplitUp", "Kuipr: Move horizontal divider up", "Meta+Ctrl+Alt+Up", function () { nudgeSplit(0, -0.05); });
+    registerShortcut("KuiprSplitDown", "Kuipr: Move horizontal divider down", "Meta+Ctrl+Alt+Down", function () { nudgeSplit(0, 0.05); });
 
     log("started: gap=" + cfg.gap + " edge=" + cfg.edgeGap + " panel=" + cfg.panelGap + " max=" + cfg.maxWindows);
 }
